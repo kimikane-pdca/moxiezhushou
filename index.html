@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能默写助手</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-indigo-700 mb-2">
+                <i class="fa fa-book mr-2"></i>智能默写助手
+            </h1>
+            <p class="text-gray-600">拍照上传 → 自动识别 → 语音报默，解放家长双手</p>
+        </header>
+
+        <div class="bg-white rounded-2xl shadow-xl p-6 mb-6">
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                    <span class="bg-indigo-600 text-white rounded-full w-8 h-8 flex items-center justify-center mr-2">1</span>
+                    上传或拍照
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block mb-2 text-sm font-medium text-gray-700">选择图片</label>
+                        <input type="file" id="fileInput" accept="image/*" capture="environment" class="block w-full text-sm text-gray-500
+                            file:mr-4 file:py-2 file:px-4
+                            file:rounded-full file:border-0
+                            file:text-sm file:font-semibold
+                            file:bg-indigo-50 file:text-indigo-700
+                            hover:file:bg-indigo-100
+                            cursor-pointer">
+                    </div>
+                    <div>
+                        <label class="block mb-2 text-sm font-medium text-gray-700">直接拍照</label>
+                        <button id="cameraBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition">
+                            <i class="fa fa-camera mr-2"></i>打开相机
+                        </button>
+                    </div>
+                </div>
+                <div id="imagePreview" class="mt-4 hidden">
+                    <img id="previewImg" class="max-h-64 mx-auto rounded-lg shadow" src="" alt="预览图">
+                </div>
+            </div>
+
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                    <span class="bg-indigo-600 text-white rounded-full w-8 h-8 flex items-center justify-center mr-2">2</span>
+                    识别文字
+                </h2>
+                <button id="recognizeBtn" class="bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-6 rounded-lg transition mb-4 disabled:opacity-50" disabled>
+                    <i class="fa fa-magic mr-2"></i>开始识别
+                </button>
+                <div id="recognizeStatus" class="mb-4 hidden">
+                    <div class="flex items-center">
+                        <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-indigo-600 mr-2"></div>
+                        <span>正在识别中，请稍候...</span>
+                    </div>
+                </div>
+                <div id="textResult" class="hidden">
+                    <label class="block mb-2 text-sm font-medium text-gray-700">识别结果（可编辑）：</label>
+                    <div class="flex flex-wrap gap-2 mb-3">
+                        <button id="filterChineseBtn" class="bg-red-500 hover:bg-red-600 text-white text-sm font-medium py-1.5 px-3 rounded-lg transition">
+                            <i class="fa fa-language mr-1"></i>只保留中文
+                        </button>
+                        <button id="filterEnglishBtn" class="bg-blue-500 hover:bg-blue-600 text-white text-sm font-medium py-1.5 px-3 rounded-lg transition">
+                            <i class="fa fa-font mr-1"></i>只保留英文
+                        </button>
+                        <button id="shuffleBtn" class="bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium py-1.5 px-3 rounded-lg transition">
+                            <i class="fa fa-random mr-1"></i>打乱顺序
+                        </button>
+                    </div>
+                    <textarea id="textArea" class="w-full h-40 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="识别到的文字会显示在这里，可以手动修改哦"></textarea>
+                    <p class="text-sm text-gray-500 mt-1">提示：每行一个词语/短语，系统会按行朗读</p>
+                    <p class="text-sm text-orange-600 mt-1">⚠️ 手机端注意：首次使用请先点击一下页面任意位置，激活语音播放权限</p>
+                </div>
+            </div>
+
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                    <span class="bg-indigo-600 text-white rounded-full w-8 h-8 flex items-center justify-center mr-2">3</span>
+                    朗读设置
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block mb-2 text-sm font-medium text-gray-700">朗读间隔（秒）</label>
+                        <div class="flex items-center">
+                            <input type="range" id="intervalSlider" min="3" max="30" value="10" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                            <span id="intervalValue" class="ml-3 font-medium text-indigo-700 min-w-[3rem] text-center">10</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block mb-2 text-sm font-medium text-gray-700">朗读语言</label>
+                        <select id="languageSelect" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                            <option value="zh-CN">中文</option>
+                            <option value="en-US">英语</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block mb-2 text-sm font-medium text-gray-700">朗读次数</label>
+                        <select id="repeatCount" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                            <option value="1">读1次</option>
+                            <option value="2">读2次</option>
+                            <option value="3">读3次</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block mb-2 text-sm font-medium text-gray-700">语速</label>
+                        <div class="flex items-center">
+                            <input type="range" id="rateSlider" min="0.5" max="2" step="0.1" value="1" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                            <span id="rateValue" class="ml-3 font-medium text-indigo-700 min-w-[3rem] text-center">1.0x</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block mb-2 text-sm font-medium text-gray-700">语音测试</label>
+                        <button id="testVoiceBtn" class="w-full bg-gray-600 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-lg transition">
+                            <i class="fa fa-volume-up mr-2"></i>测试朗读
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                    <span class="bg-indigo-600 text-white rounded-full w-8 h-8 flex items-center justify-center mr-2">4</span>
+                    开始默写
+                </h2>
+                <div class="flex flex-wrap gap-3 mb-4">
+                    <button id="startBtn" class="bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 px-6 rounded-lg transition disabled:opacity-50" disabled>
+                        <i class="fa fa-play mr-2"></i>开始朗读
+                    </button>
+                    <button id="pauseBtn" class="bg-yellow-600 hover:bg-yellow-700 text-white font-medium py-2 px-6 rounded-lg transition hidden">
+                        <i class="fa fa-pause mr-2"></i>暂停
+                    </button>
+                    <button id="stopBtn" class="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-6 rounded-lg transition hidden">
+                        <i class="fa fa-stop mr-2"></i>停止
+                    </button>
+                    <button id="nextBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-6 rounded-lg transition hidden">
+                        <i class="fa fa-step-forward mr-2"></i>下一个
+                    </button>
+                </div>
+                <div id="progressContainer" class="hidden">
+                    <div class="w-full bg-gray-200 rounded-full h-2.5 mb-2">
+                        <div id="progressBar" class="bg-indigo-600 h-2.5 rounded-full" style="width: 0%"></div>
+                    </div>
+                    <div class="flex justify-between text-sm text-gray-600">
+                        <span id="currentWord" class="font-medium text-indigo-700">准备开始</span>
+                        <span id="progressText">0/0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-4">
+            <h3 class="font-semibold text-blue-800 mb-2 flex items-center">
+                <i class="fa fa-info-circle mr-2"></i>使用说明
+            </h3>
+            <ul class="text-sm text-blue-700 space-y-1 list-disc list-inside">
+                <li>拍照时请保证文字清晰，光线充足</li>
+                <li>识别完成后可以手动修改文字，每行一个词语</li>
+                <li>间隔时间是指两个词语之间的等待时间</li>
+                <li>支持后台运行，锁屏也可以继续朗读</li>
+            </ul>
+        </div>
+    </div>
+
+    <div id="cameraModal" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-xl p-4 max-w-md w-full mx-4">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-semibold text-lg">拍照</h3>
+                <button id="closeCameraBtn" class="text-gray-500 hover:text-gray-700">
+                    <i class="fa fa-times text-xl"></i>
+                </button>
+            </div>
+            <video id="video" class="w-full rounded-lg bg-black" autoplay playsinline></video>
+            <div class="text-center mt-4">
+                <button id="captureBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-6 rounded-lg">
+                    <i class="fa fa-camera mr-2"></i>拍照
+                </button>
+            </div>
+        </div>
+    </div>
+    <script>
+        let currentImage = null;
+        let words = [];
+        let currentIndex = 0;
+        let isPlaying = false;
+        let isPaused = false;
+        let timer = null;
+        let synth = window.speechSynthesis;
+
+        async function recognizeImageOnline(imageBase64, language) {
+            const base64Data = imageBase64.split(',')[1];
+            
+            const formData = new FormData();
+            formData.append('base64Image', `data:image/jpeg;base64,${base64Data}`);
+            formData.append('language', language === 'zh-CN' ? 'chs' : 'eng');
+            formData.append('apikey', 'K89899350988957');
+            formData.append('isOverlayRequired', 'false');
+            formData.append('detectOrientation', 'true');
+            formData.append('scale', 'true');
+            formData.append('OCREngine', '2');
+
+            const response = await fetch('https://api.ocr.space/parse/image', {
+                method: 'POST',
+                body: formData
+            });
+
+            const result = await response.json();
+            
+            if (result.IsErroredOnProcessing || result.OCRExitCode !== 1) {
+                throw new Error(result.ErrorMessage || '识别失败');
+            }
+            
+            return result.ParsedResults[0].ParsedText;
+        }
+
+        const fileInput = document.getElementById('fileInput');
+        const cameraBtn = document.getElementById('cameraBtn');
+        const imagePreview = document.getElementById('imagePreview');
+        const previewImg = document.getElementById('previewImg');
+        const recognizeBtn = document.getElementById('recognizeBtn');
+        const recognizeStatus = document.getElementById('recognizeStatus');
+        const textResult = document.getElementById('textResult');
+        const textArea = document.getElementById('textArea');
+        const intervalSlider = document.getElementById('intervalSlider');
+        const intervalValue = document.getElementById('intervalValue');
+        const rateSlider = document.getElementById('rateSlider');
+        const rateValue = document.getElementById('rateValue');
+        const languageSelect = document.getElementById('languageSelect');
+        const repeatCount = document.getElementById('repeatCount');
+        const startBtn = document.getElementById('startBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressBar = document.getElementById('progressBar');
+        const currentWord = document.getElementById('currentWord');
+        const progressText = document.getElementById('progressText');
+        const cameraModal = document.getElementById('cameraModal');
+        const closeCameraBtn = document.getElementById('closeCameraBtn');
+        const video = document.getElementById('video');
+        const captureBtn = document.getElementById('captureBtn');
+        const testVoiceBtn = document.getElementById('testVoiceBtn');
+        const shuffleBtn = document.getElementById('shuffleBtn');
+        const filterChineseBtn = document.getElementById('filterChineseBtn');
+        const filterEnglishBtn = document.getElementById('filterEnglishBtn');
+
+        intervalSlider.addEventListener('input', () => {
+            intervalValue.textContent = intervalSlider.value;
+        });
+
+        rateSlider.addEventListener('input', () => {
+            rateValue.textContent = `${rateSlider.value}x`;
+        });
+
+        function compressImage(file, maxWidth = 1000, quality = 0.8) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    let width = img.width;
+                    let height = img.height;
+                    
+                    if (width > maxWidth) {
+                        height = (height * maxWidth) / width;
+                        width = maxWidth;
+                    }
+                    
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    
+                    resolve(canvas.toDataURL('image/jpeg', quality));
+                };
+                img.src = URL.createObjectURL(file);
+            });
+        }
+
+        fileInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                recognizeBtn.disabled = true;
+                recognizeStatus.textContent = '正在处理图片...';
+                recognizeStatus.classList.remove('hidden');
+                
+                try {
+                    currentImage = await compressImage(file);
+                    previewImg.src = currentImage;
+                    imagePreview.classList.remove('hidden');
+                    recognizeBtn.disabled = false;
+                } catch (err) {
+                    console.error('图片处理失败:', err);
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        currentImage = e.target.result;
+                        previewImg.src = currentImage;
+                        imagePreview.classList.remove('hidden');
+                        recognizeBtn.disabled = false;
+                    };
+                    reader.readAsDataURL(file);
+                } finally {
+                    recognizeStatus.classList.add('hidden');
+                }
+            }
+        });
+
+        cameraBtn.addEventListener('click', async () => {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment' } 
+                });
+                video.srcObject = stream;
+                cameraModal.classList.remove('hidden');
+            } catch (err) {
+                alert('无法访问相机，请确保已授予权限');
+                console.error(err);
+            }
+        });
+
+        closeCameraBtn.addEventListener('click', () => {
+            const stream = video.srcObject;
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+            cameraModal.classList.add('hidden');
+        });
+
+        captureBtn.addEventListener('click', () => {
+            const canvas = document.createElement('canvas');
+            const maxWidth = 1000;
+            let width = video.videoWidth;
+            let height = video.videoHeight;
+            
+            if (width > maxWidth) {
+                height = (height * maxWidth) / width;
+                width = maxWidth;
+            }
+            
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, width, height);
+            currentImage = canvas.toDataURL('image/jpeg', 0.8);
+            previewImg.src = currentImage;
+            imagePreview.classList.remove('hidden');
+            recognizeBtn.disabled = false;
+            
+            const stream = video.srcObject;
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+            cameraModal.classList.add('hidden');
+        });
+
+        recognizeBtn.addEventListener('click', async () => {
+            if (!currentImage) return;
+            
+            recognizeStatus.classList.remove('hidden');
+            recognizeBtn.disabled = true;
+            
+            try {
+                const text = await recognizeImageOnline(currentImage, languageSelect.value);
+                
+                textArea.value = text;
+                textResult.classList.remove('hidden');
+                startBtn.disabled = false;
+            } catch (err) {
+                alert(`识别失败：${err.message || '请重试'}`);
+                console.error(err);
+            } finally {
+                recognizeStatus.classList.add('hidden');
+                recognizeBtn.disabled = false;
+            }
+        });
+
+        function parseWords() {
+            const text = textArea.value.trim();
+            if (!text) return [];
+            return text.split('\n')
+                .map(line => line.trim())
+                .filter(line => line.length > 0);
+        }
+
+        function speak(text, onEnd) {
+            synth.cancel();
+            stopCurrentAudio();
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = languageSelect.value;
+            utterance.rate = parseFloat(rateSlider.value);
+            utterance.volume = 1;
+            
+            let ended = false;
+            const finish = () => {
+                if (!ended) {
+                    ended = true;
+                    if (onEnd) onEnd();
+                }
+            };
+            
+            utterance.onend = finish;
+            utterance.onerror = finish;
+            setTimeout(finish, 10000);
+            
+            synth.speak(utterance);
+        }
+
+        function stopCurrentAudio() {
+            if (window.currentAudio) {
+                window.currentAudio.pause();
+                window.currentAudio = null;
+            }
+            synth.cancel();
+        }
+
+        function playNext() {
+            if (currentIndex >= words.length) {
+                stop();
+                alert('默写完成！🎉');
+                return;
+            }
+            
+            const word = words[currentIndex];
+            currentWord.textContent = word;
+            progressText.textContent = `${currentIndex + 1}/${words.length}`;
+            progressBar.style.width = `${((currentIndex + 1) / words.length) * 100}%`;
+            
+            const repeat = parseInt(repeatCount.value);
+            let count = 0;
+            
+            function speakLoop() {
+                if (count >= repeat) {
+                    timer = setTimeout(() => {
+                        currentIndex++;
+                        if (isPlaying && !isPaused) {
+                            playNext();
+                        }
+                    }, parseInt(intervalSlider.value) * 1000);
+                    return;
+                }
+                
+                const utterance = new SpeechSynthesisUtterance(word);
+                utterance.lang = languageSelect.value;
+                utterance.rate = parseFloat(rateSlider.value);
+                utterance.volume = 1;
+                utterance.pitch = 1;
+                
+                utterance.onend = () => {
+                    count++;
+                    setTimeout(speakLoop, 500);
+                };
+                
+                utterance.onerror = () => {
+                    count++;
+                    setTimeout(speakLoop, 500);
+                };
+                
+                synth.speak(utterance);
+            }
+            
+            speakLoop();
+        }
+
+        startBtn.addEventListener('click', () => {
+            words = parseWords();
+            if (words.length === 0) {
+                alert('请先识别或输入词语');
+                return;
+            }
+            
+            isPlaying = true;
+            isPaused = false;
+            currentIndex = 0;
+            
+            progressContainer.classList.remove('hidden');
+            startBtn.classList.add('hidden');
+            pauseBtn.classList.remove('hidden');
+            stopBtn.classList.remove('hidden');
+            nextBtn.classList.remove('hidden');
+            
+            playNext();
+        });
+
+        pauseBtn.addEventListener('click', () => {
+            if (isPaused) {
+                isPaused = false;
+                pauseBtn.innerHTML = '<i class="fa fa-pause mr-2"></i>暂停';
+                playNext();
+            } else {
+                isPaused = true;
+                pauseBtn.innerHTML = '<i class="fa fa-play mr-2"></i>继续';
+                stopCurrentAudio();
+                if (timer) {
+                    clearTimeout(timer);
+                    timer = null;
+                }
+            }
+        });
+
+        stopBtn.addEventListener('click', () => {
+            stop();
+        });
+
+        function stop() {
+            isPlaying = false;
+            isPaused = false;
+            stopCurrentAudio();
+            if (timer) {
+                clearTimeout(timer);
+                timer = null;
+            }
+            
+            progressContainer.classList.add('hidden');
+            startBtn.classList.remove('hidden');
+            pauseBtn.classList.add('hidden');
+            stopBtn.classList.add('hidden');
+            nextBtn.classList.add('hidden');
+            
+            progressBar.style.width = '0%';
+            currentWord.textContent = '准备开始';
+            progressText.textContent = '0/0';
+        }
+
+        nextBtn.addEventListener('click', () => {
+            stopCurrentAudio();
+            if (timer) {
+                clearTimeout(timer);
+                timer = null;
+            }
+            currentIndex++;
+            if (isPlaying && !isPaused) {
+                playNext();
+            }
+        });
+
+        testVoiceBtn.addEventListener('click', () => {
+            const testText = languageSelect.value === 'zh-CN' ? '测试朗读，123' : 'Test voice, 123';
+            speak(testText);
+        });
+
+        window.addEventListener('beforeunload', () => {
+            stop();
+        });
+
+        shuffleBtn.addEventListener('click', () => {
+            const lines = textArea.value.split('\n').filter(line => line.trim().length > 0);
+            if (lines.length === 0) return;
+            
+            for (let i = lines.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [lines[i], lines[j]] = [lines[j], lines[i]];
+            }
+            
+            textArea.value = lines.join('\n');
+            alert('词语顺序已打乱！');
+        });
+
+        filterChineseBtn.addEventListener('click', () => {
+            const lines = textArea.value.split('\n');
+            const filtered = lines.map(line => {
+                return line.replace(/[^\u4e00-\u9fa5\u3000-\u303f\uff00-\uffef\s]/g, '').trim();
+            }).filter(line => line.length > 0);
+            
+            textArea.value = filtered.join('\n');
+            alert('已过滤，只保留中文内容！');
+        });
+
+        filterEnglishBtn.addEventListener('click', () => {
+            const lines = textArea.value.split('\n');
+            const filtered = lines.map(line => {
+                return line.replace(/[^a-zA-Z0-9\s.,!?'"-]/g, '').trim();
+            }).filter(line => line.length > 0);
+            
+            textArea.value = filtered.join('\n');
+            alert('已过滤，只保留英文内容！');
+        });
+
+        if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+            document.addEventListener('click', () => {
+                if (synth.speaking) return;
+                const utterance = new SpeechSynthesisUtterance('');
+                synth.speak(utterance);
+            }, { once: true });
+        }
+    </script>
+</body>
+</html>
